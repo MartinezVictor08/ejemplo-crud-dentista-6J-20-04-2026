@@ -42,26 +42,35 @@ void main() async {
     await _runCommand('git', ['add', '.']);
 
     print('> Realizando commit...');
-    await _runCommand('git', ['commit', '-m', commitMessage]);
+    final commitResult = await Process.run('git', ['commit', '-m', commitMessage]);
+    if (commitResult.exitCode == 0) {
+      print('  Commit realizado con éxito.');
+    } else if (commitResult.stdout.toString().contains('nothing to commit') || 
+               commitResult.stderr.toString().contains('nothing to commit')) {
+      print('  Aviso: No hay cambios para commitear (el árbol de trabajo está limpio).');
+    } else {
+      throw Exception(
+        'Fallo en: git commit -m "$commitMessage"\n'
+        'Salida: ${commitResult.stdout}\n'
+        'Error: ${commitResult.stderr}',
+      );
+    }
 
     print('> Configurando rama: $branchName...');
     await _runCommand('git', ['branch', '-M', branchName]);
 
     print('> Configurando remote origin...');
-    // Intentamos añadir, si falla (porque ya existe) intentamos cambiar la URL
     var remoteStatus = await Process.run('git', ['remote', 'add', 'origin', repoUrl]);
     if (remoteStatus.exitCode != 0) {
       await _runCommand('git', ['remote', 'set-url', 'origin', repoUrl]);
     }
 
     print('> Subiendo al repositorio (push)...');
-    // Usamos Process.start para poder ver el progreso en tiempo real si fuera necesario, 
-    // pero para simplicidad mantenemos runCommand.
     await _runCommand('git', ['push', '-u', 'origin', branchName]);
 
     print('\n=========================================');
-    print('¡PROCESO COMPLETADO CON ÉXITO!');
-    print('Tu código ya está en GitHub.');
+    print('¡PROCESO COMPLETADO!');
+    print('Tu código está sincronizado con GitHub.');
     print('=========================================');
   } catch (e) {
     print('\n[ERROR]: Ocurrió un problema durante la ejecución:');
